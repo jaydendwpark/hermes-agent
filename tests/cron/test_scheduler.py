@@ -10,8 +10,28 @@ from unittest.mock import AsyncMock, patch, MagicMock
 import pytest
 
 from cron.scheduler import _resolve_origin, _resolve_delivery_target, _deliver_result, _send_media_via_adapter, run_job, SILENT_MARKER, _build_job_prompt, _resolve_cron_enabled_toolsets, _merge_mcp_into_per_job_toolsets
+from cron.scheduler import _summarize_cron_failure_for_delivery
 from tools.env_passthrough import clear_env_passthrough
 from tools.credential_files import clear_credential_files
+
+
+def test_script_http_403_is_not_labeled_provider_authentication():
+    message = _summarize_cron_failure_for_delivery(
+        {"id": "script-job", "name": "script-job", "no_agent": True},
+        "Script exited with code 1: KIS HTTP error 403",
+    )
+
+    assert "script HTTP 403" in message
+    assert "provider authentication" not in message
+
+
+def test_agent_http_403_keeps_provider_authentication_label():
+    message = _summarize_cron_failure_for_delivery(
+        {"id": "agent-job", "name": "agent-job", "no_agent": False},
+        "HTTP 403 authorization failed",
+    )
+
+    assert "provider authentication error" in message
 
 
 class TestPerJobToolsetMcpMerge:

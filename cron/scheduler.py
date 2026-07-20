@@ -79,10 +79,19 @@ def _summarize_cron_failure_for_delivery(job: dict, error: str | None) -> str:
             "Full details saved in cron output."
         )
 
+    # Script-only jobs can surface upstream HTTP failures unrelated to the
+    # model provider. Preserve that boundary in the operator-facing summary.
+    http_auth_status = re.search(r"\b(401|403)\b", text)
+    if job.get("no_agent") and http_auth_status:
+        return (
+            f"⚠️ Cron '{job_name}' failed: script HTTP {http_auth_status.group(1)}. "
+            "Full details saved in cron output."
+        )
+
     # Match authentication/authorization wording at a word boundary and the
     # 401/403 status codes as whole tokens, so "oauth", "4015" and similar do
-    # not trip a misleading auth message.
-    if re.search(r"authenticat|authoriz", lower) or re.search(r"\b(401|403)\b", text):
+    # not trip a misleading auth message for agent-backed jobs.
+    if re.search(r"authenticat|authoriz", lower) or http_auth_status:
         return (
             f"⚠️ Cron '{job_name}' failed: provider authentication error. "
             "Full details saved in cron output."
